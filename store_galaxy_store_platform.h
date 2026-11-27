@@ -2,7 +2,9 @@
 
 #include "core/foundation/core/foundation.h"
 #include "core/foundation/strings/utf8_string.h"
+#include "core/foundation/threading/sync.h"
 
+#include <atomic>
 #include <jni.h>
 
 namespace nx {
@@ -66,14 +68,14 @@ public:
   static void dispatch_connected();
 
 private:
-  void on_connected();
-
   JavaVM *m_vm = nullptr;
   nx::thread_pool *m_threads = nullptr;
   jobject m_activity = nullptr;
-  bool m_ready = false;
+  std::atomic<bool> m_ready{false};
 
+  /// Guards s_instance against the Java thread's dispatch.
+  static inline nx::mutex s_lock;
   static GalaxyStorePlatform *s_instance;
 };
 
-}
+} // namespace nxm::store_galaxy_store

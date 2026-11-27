@@ -39,15 +39,16 @@ bool GalaxyStorePlatform::initialize() {
   m_activity = env->NewGlobalRef(activity);
   env->DeleteLocalRef(activity);
   if (m_activity == nullptr) {
-    nx::logw(log_store_galaxy_store, "failed to hold a global ref on the activity");
+    nx::logw(log_store_galaxy_store,
+             "failed to hold a global ref on the activity");
     return false;
   }
 
   const jclass shim = find_iap_shim_class(env);
   if (shim == nullptr) {
     nx::logw(log_store_galaxy_store,
-              "NxSamsungIap.class not found - was the module enabled when "
-              "the APK was built?");
+             "NxSamsungIap.class not found - was the module enabled when "
+             "the APK was built?");
     return false;
   }
   const jmethodID connect = nx::android::static_method(
@@ -57,7 +58,10 @@ bool GalaxyStorePlatform::initialize() {
     return false;
   }
 
-  s_instance = this;
+  {
+    const nx::scoped_lock<nx::mutex> held(s_lock);
+    s_instance = this;
+  }
   env->CallStaticVoidMethod(shim, connect, m_activity);
   if (env->ExceptionCheck())
     env->ExceptionClear();
@@ -85,22 +89,23 @@ void GalaxyStorePlatform::shutdown() {
     m_activity = nullptr;
     m_vm = nullptr;
     m_ready = false;
+    const nx::scoped_lock<nx::mutex> held(s_lock);
     if (s_instance == this)
       s_instance = nullptr;
   });
 }
 
-void GalaxyStorePlatform::on_connected() {
-  m_ready = true;
+void GalaxyStorePlatform::dispatch_connected() {
+  {
+    const nx::scoped_lock<nx::mutex> held(s_lock);
+    if (s_instance == nullptr)
+      return;
+    s_instance->m_ready = true;
+  }
   nx::logi(log_store_galaxy_store, "Samsung IAP helper connected");
 }
 
-void GalaxyStorePlatform::dispatch_connected() {
-  if (s_instance != nullptr)
-    s_instance->on_connected();
-}
-
-}
+} // namespace nxm::store_galaxy_store
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nx2d_runtime_NxSamsungIap_nativeOnConnected(JNIEnv *, jclass) {
