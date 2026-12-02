@@ -35,6 +35,7 @@ public:
     nxe::ModuleDescriptor out{};
     out.id = "store_galaxy_store";
     out.version = {1, 0, 0};
+    out.editing = nxe::ModuleEditing::Idle;
     out.provided_services = PROVIDED_SERVICES;
     out.platforms = nxe::ModulePlatform::Android;
     return out;
